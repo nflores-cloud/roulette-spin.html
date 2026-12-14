@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bet It All Roulette</title>
+<meta name="claude:search" content="A 1930s-style roulette wheel for a Great Depression classroom simulation. Press Spin and the ball lands on a random red, black or green pocket with real roulette odds, then the result is shown in large letters. Works as a casino wheel spinner or random color picker.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Limelight&family=Old+Standard+TT:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#211910;--felt:#1F4A2C;--paper:#F8F2E3;--ink:#2A2017;--gold:#B8913F;--cream:#F3E7CB;--red:#A3271C}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 30%,#2B5A38,var(--felt) 55%,#122B19);color:var(--cream);font:17px/1.5 "Old Standard TT",Georgia,serif;display:flex;flex-direction:column;align-items:center;padding:24px 16px 40px;overflow-x:clip}
+h1{font:400 clamp(32px,5vw,52px)/1.05 Limelight,Georgia,serif;margin:0 0 4px;text-align:center;color:var(--cream)}
+.sub{margin:0 0 20px;color:#D9C79E;text-align:center}
+main{width:100%;max-width:1100px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:center}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
+.wheel{position:relative;width:100%;max-width:520px;justify-self:center;aspect-ratio:1}
+canvas{width:100%;height:100%;display:block;filter:drop-shadow(0 18px 30px rgba(0,0,0,.5))}
+.panel{background:var(--paper);color:var(--ink);border:8px double var(--gold);padding:28px 32px;text-align:center}
+.tag{font-weight:700;letter-spacing:.12em;color:#8A2B1F;margin:0 0 8px;font-size:15px}
+#big{font:400 clamp(56px,9vw,104px)/1 Limelight,Georgia,serif;margin:0;color:#6B5C48}
+#num{font-size:28px;margin:8px 0 0;min-height:1.4em}
+#msg{font-size:20px;margin:12px 0 22px;min-height:3em}
+button{font:400 26px Limelight,Georgia,serif;letter-spacing:.06em;background:var(--red);color:#F8F0DC;border:4px double var(--gold);padding:14px 40px;cursor:pointer;min-height:44px}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible{outline:3px solid var(--cream);outline-offset:3px}
+.pop{animation:pop .5s ease-out}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+.hist{margin-top:18px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;font-size:14px;color:#6B5C48}
+.hist span{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:13px}
+.odds{max-width:1100px;margin-top:24px;color:#D9C79E;font-size:15px;text-align:center}
+@media(prefers-reduced-motion:reduce){.pop{animation:none}}
+</style></head><body>
+<h1>Bet It All!</h1>
+<p class="sub">Las Vegas, Nevada · Stop 10 · Place your bets, then spin</p>
+<main>
+<div class="wheel"><canvas id="c" width="1040" height="1040" role="img" aria-label="Roulette wheel"></canvas></div>
+<div class="panel" aria-live="polite">
+<p class="tag" id="tag">PLACE YOUR BETS</p>
+<p id="big">Red, Black or Green?</p>
+<p id="num"></p>
+<p id="msg">Everyone picks a color in their Travel Log. Then press Spin.</p>
+<button id="spin">Spin the Wheel</button>
+<div class="hist" id="hist"></div>
+</div>
+</main>
+<p class="odds">Real roulette odds: 18 red pockets, 18 black and 1 green, so green is the long shot. Every spin is random.</p>
+<script>
+{
+const ORDER=[0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
+const REDS=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
+const col=n=>n===0?'green':REDS.has(n)?'red':'black';
+const FILL={red:'#A3271C',black:'#1E1A16',green:'#2E6B3A'};
+const c=document.getElementById('c'),x=c.getContext('2d'),S=1040,C=S/2,N=ORDER.length,SEG=2*Math.PI/N,k=S/960;
+const R_OUT=460*k,R_TRACK=420*k,R_POCK=372*k,R_IN=300*k,R_HUB=150*k;
+let wheel=0,ball=-Math.PI/2,ballR=R_TRACK,anim=null;const past=[];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const rnd=n=>{try{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n}catch(e){return Math.floor(Math.random()*n)}};
+const $=id=>document.getElementById(id);
+function draw(){
+ x.clearRect(0,0,S,S);
+ x.beginPath();x.arc(C,C,R_OUT,0,7);x.fillStyle='#5A3A1E';x.fill();x.lineWidth=12;x.strokeStyle='#B8913F';x.stroke();
+ x.beginPath();x.arc(C,C,R_TRACK+28*k,0,7);x.fillStyle='#3B2614';x.fill();
+ x.beginPath();x.arc(C,C,R_TRACK-12*k,0,7);x.fillStyle='#EFE6D1';x.fill();
+ for(let i=0;i<N;i++){
+  const a0=wheel+i*SEG-SEG/2-Math.PI/2,a1=a0+SEG,n=ORDER[i];
+  x.beginPath();x.moveTo(C,C);x.arc(C,C,R_TRACK-16*k,a0,a1);x.closePath();x.fillStyle=FILL[col(n)];x.fill();x.lineWidth=3;x.strokeStyle='#B8913F';x.stroke();
+  const am=a0+SEG/2;x.save();x.translate(C+Math.cos(am)*395*k,C+Math.sin(am)*395*k);x.rotate(am+Math.PI/2);
+  x.fillStyle='#F3E7CB';x.font='bold '+Math.round(28*k)+'px Georgia, serif';x.textAlign='center';x.textBaseline='middle';x.fillText(n,0,0);x.restore();
+ }
+ x.beginPath();x.arc(C,C,R_IN,0,7);x.fillStyle='#4A2F18';x.fill();x.lineWidth=8;x.strokeStyle='#B8913F';x.stroke();
+ x.beginPath();x.arc(C,C,R_HUB,0,7);x.fillStyle='#A07C32';x.fill();
+ for(let j=0;j<4;j++){const a=wheel+j*Math.PI/2;x.beginPath();x.moveTo(C+Math.cos(a)*60*k,C+Math.sin(a)*60*k);x.lineTo(C+Math.cos(a)*(R_IN-20*k),C+Math.sin(a)*(R_IN-20*k));x.lineWidth=18*k;x.lineCap='round';x.strokeStyle='#D9C79E';x.stroke()}
+ x.beginPath();x.arc(C,C,56*k,0,7);x.fillStyle='#F3E7CB';x.fill();
+ const bx=C+Math.cos(ball)*ballR,by=C+Math.sin(ball)*ballR;
+ x.beginPath();x.arc(bx+4,by+6,18*k,0,7);x.fillStyle='rgba(0,0,0,.35)';x.fill();
+ const g=x.createRadialGradient(bx-6,by-6,2,bx,by,19*k);g.addColorStop(0,'#fff');g.addColorStop(1,'#C9C2B4');
+ x.beginPath();x.arc(bx,by,18*k,0,7);x.fillStyle=g;x.fill();
+}
+const ease=t=>1-Math.pow(1-t,3);
+function spin(){
+ if(anim)return;
+ const idx=rnd(N),n=ORDER[idx],T=reduce?600:7000+rnd(1500);
+ const w0=wheel,wEnd=w0+2*Math.PI*(2+rnd(2))+rnd(360)*Math.PI/180,pocket=wEnd+idx*SEG-Math.PI/2,b0=ball;
+ let bEnd=pocket-2*Math.PI*9;while(bEnd>b0-2*Math.PI*8)bEnd-=2*Math.PI;
+ $('spin').disabled=true;$('tag').textContent='NO MORE BETS';const big=$('big');big.textContent='Spinning…';big.style.color='#6B5C48';big.classList.remove('pop');
+ $('num').textContent='';$('msg').textContent='Watch the ball…';
+ const t0=performance.now();
+ const step=now=>{
+  const t=Math.min(1,(now-t0)/T),e=ease(t);
+  wheel=w0+(wEnd-w0)*e;ball=b0+(bEnd-b0)*e;
+  ballR=t<.62?R_TRACK:R_TRACK-(R_TRACK-R_POCK)*ease((t-.62)/.38);
+  if(t>.62&&t<.9)ballR+=Math.sin(t*90)*6*(.9-t);
+  draw();
+  if(t<1)anim=requestAnimationFrame(step);else{anim=null;finish(n)}
+ };
+ anim=requestAnimationFrame(step);
+}
+function finish(n){
+ const kc=col(n),big=$('big');
+ $('tag').textContent='THE BALL LANDED ON';big.textContent=kc.toUpperCase();big.style.color=FILL[kc];void big.offsetWidth;big.classList.add('pop');
+ $('num').textContent='Number '+n;
+ $('msg').textContent=kc==='green'?'Green hits! Only 1 pocket in 37. Green bets pay big!':'Everyone who bet '+kc.toUpperCase()+' wins. Everyone else loses their $10 chip.';
+ past.unshift(n);$('hist').innerHTML=past.slice(0,12).map(v=>'<span style="background:'+FILL[col(v)]+'">'+v+'</span>').join('');
+ const b=$('spin');b.disabled=false;b.textContent='Spin Again';b.focus();
+}
+$('spin').addEventListener('click',spin);
+document.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&document.activeElement!==$('spin')){e.preventDefault();spin()}});
+draw();
+}
+</script></body></html>
